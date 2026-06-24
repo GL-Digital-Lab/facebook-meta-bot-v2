@@ -1,0 +1,14 @@
+**/node_modules
+npm-debug.log
+.env
+.env.*
+!.env.example
+!.env.n8n.example
+.git
+.gitignore
+docker/backups/*.sql
+docker/backups/*.tar.gz
+frontend/dist
+n8n
+README.md
+*.md

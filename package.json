@@ -1,0 +1,33 @@
+{
+  "name": "facebook-meta-bot-v2",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gateway Node.js durci pour webhooks Meta (Messenger + commentaires) avec n8n en peripherie, pret pour VPS Hostinger.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/app.js",
+    "worker": "node src/workers/processMetaPayload.js",
+    "retry-worker": "node src/workers/processOutboundRetry.js",
+    "report-worker": "node src/workers/dailyReport.js",
+    "dashboard": "node src/dashboard/server.js",
+    "sampler-worker": "node src/workers/metricsSampler.js",
+    "bootstrap-admin": "node src/scripts/bootstrapAdmin.js",
+    "n8n-hooks-worker": "node src/workers/processN8nHooks.js",
+    "dev": "node --watch src/app.js",
+    "check": "node --check src/app.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "bull": "^4.16.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "pino": "^9.5.0"
+  },
+  "devDependencies": {
+    "pino-pretty": "^13.0.0"
+  }
+}

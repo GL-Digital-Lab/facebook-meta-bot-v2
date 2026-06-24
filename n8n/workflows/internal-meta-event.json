@@ -1,0 +1,107 @@
+{
+  "name": "Internal Meta Event Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "internal-meta-event",
+        "options": {}
+      },
+      "id": "wh-001",
+      "name": "Webhook interne",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "internal-meta-event"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "version": 2 },
+          "conditions": [
+            {
+              "id": "secret",
+              "leftValue": "={{ $json.headers['x-internal-hook-secret'] }}",
+              "rightValue": "={{ $env.INTERNAL_HOOK_SECRET }}",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-001",
+      "name": "Verifier secret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            { "outputKey": "send.failed", "conditions": { "options": { "version": 2 }, "conditions": [ { "leftValue": "={{ $json.body.eventName }}", "rightValue": "meta.send.failed", "operator": { "type": "string", "operation": "equals" } } ], "combinator": "and" } },
+            { "outputKey": "needs.human", "conditions": { "options": { "version": 2 }, "conditions": [ { "leftValue": "={{ $json.body.eventName }}", "rightValue": "meta.needs-human-followup", "operator": { "type": "string", "operation": "equals" } } ], "combinator": "and" } },
+            { "outputKey": "processed", "conditions": { "options": { "version": 2 }, "conditions": [ { "leftValue": "={{ $json.body.eventName }}", "rightValue": "meta.message.processed", "operator": { "type": "string", "operation": "equals" } } ], "combinator": "and" } }
+          ]
+        },
+        "options": { "fallbackOutput": "extra" }
+      },
+      "id": "sw-001",
+      "name": "Router par eventName",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {},
+      "id": "noop-001",
+      "name": "Routine: alerte echec",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [920, 160]
+    },
+    {
+      "parameters": {},
+      "id": "noop-002",
+      "name": "Routine: escalade humaine",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {},
+      "id": "noop-003",
+      "name": "Routine: log traitement",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [920, 440]
+    },
+    {
+      "parameters": { "respondWith": "text", "responseBody": "ok", "options": {} },
+      "id": "resp-001",
+      "name": "Repondre 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1160, 300]
+    }
+  ],
+  "connections": {
+    "Webhook interne": { "main": [[{ "node": "Verifier secret", "type": "main", "index": 0 }]] },
+    "Verifier secret": { "main": [[{ "node": "Router par eventName", "type": "main", "index": 0 }], []] },
+    "Router par eventName": {
+      "main": [
+        [{ "node": "Routine: alerte echec", "type": "main", "index": 0 }],
+        [{ "node": "Routine: escalade humaine", "type": "main", "index": 0 }],
+        [{ "node": "Routine: log traitement", "type": "main", "index": 0 }],
+        [{ "node": "Routine: log traitement", "type": "main", "index": 0 }]
+      ]
+    },
+    "Routine: alerte echec": { "main": [[{ "node": "Repondre 200", "type": "main", "index": 0 }]] },
+    "Routine: escalade humaine": { "main": [[{ "node": "Repondre 200", "type": "main", "index": 0 }]] },
+    "Routine: log traitement": { "main": [[{ "node": "Repondre 200", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

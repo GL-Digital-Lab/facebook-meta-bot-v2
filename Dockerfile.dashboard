@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+# Image dediee du dashboard : build du frontend Vue 3 puis Express qui sert
+# le dist + l'API. Volontairement separee de l'image du bot (Vue n'a rien a y faire).
+
+# ── Stage 1 : build frontend Vue ────────────────────
+FROM node:22-alpine AS frontend
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# ── Stage 2 : dependances backend (prod) ────────────
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+# ── Stage 3 : runtime ───────────────────────────────
+FROM node:22-alpine AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+RUN addgroup -S nodegrp && adduser -S nodeusr -G nodegrp
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./
+COPY src ./src
+COPY sql ./sql
+COPY --from=frontend /app/frontend/dist ./frontend/dist
+
+USER nodeusr
+EXPOSE 3001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=5 \
+  CMD wget -qO- http://localhost:3001/healthz || exit 1
+
+CMD ["node", "src/dashboard/server.js"]

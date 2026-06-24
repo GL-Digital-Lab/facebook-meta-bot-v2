@@ -1,0 +1,233 @@
+name: facebook-meta-bot-v2
+
+services:
+  reverse-proxy:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: reverse-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "81:81"
+      - "443:443"
+    volumes:
+      - npm_data:/data
+      - npm_letsencrypt:/etc/letsencrypt
+    networks:
+      - public
+      - private
+
+  facebook-meta-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: facebook-meta-bot-v2:latest
+    container_name: facebook-meta-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "3000"
+    networks:
+      - private
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  facebook-meta-worker:
+    image: facebook-meta-bot-v2:latest
+    container_name: facebook-meta-worker
+    restart: unless-stopped
+    command: ["node", "src/workers/processMetaPayload.js"]
+    healthcheck:
+      disable: true
+    env_file:
+      - .env
+    depends_on:
+      facebook-meta-bot:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - private
+
+  facebook-meta-retry-worker:
+    image: facebook-meta-bot-v2:latest
+    container_name: facebook-meta-retry-worker
+    restart: unless-stopped
+    command: ["node", "src/workers/processOutboundRetry.js"]
+    healthcheck:
+      disable: true
+    env_file:
+      - .env
+    depends_on:
+      facebook-meta-bot:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - private
+
+  facebook-meta-sampler-worker:
+    image: facebook-meta-bot-v2:latest
+    container_name: facebook-meta-sampler-worker
+    restart: unless-stopped
+    command: ["node", "src/workers/metricsSampler.js"]
+    healthcheck:
+      disable: true
+    env_file:
+      - .env
+    depends_on:
+      facebook-meta-bot:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - private
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    image: facebook-meta-dashboard:latest
+    container_name: dashboard
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "3001"
+    networks:
+      - private
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 25s
+      retries: 5
+
+  facebook-meta-report-worker:
+    image: facebook-meta-bot-v2:latest
+    container_name: facebook-meta-report-worker
+    restart: unless-stopped
+    command: ["node", "src/workers/dailyReport.js"]
+    healthcheck:
+      disable: true
+    env_file:
+      - .env
+    depends_on:
+      facebook-meta-bot:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - private
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-meta_bot}
+      POSTGRES_USER: ${DB_USER:-meta_bot}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requis dans .env}
+      N8N_DB_NAME: ${N8N_DB_NAME:-n8n}
+      N8N_DB_USER: ${N8N_DB_USER:-n8n}
+      N8N_DB_PASSWORD: ${N8N_DB_PASSWORD:?N8N_DB_PASSWORD requis dans .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./sql:/sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-meta_bot} -d ${DB_NAME:-meta_bot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - private
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD requis dans .env}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - private
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    env_file:
+      - .env.n8n
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - private
+
+  n8n-worker:
+    image: n8nio/n8n:latest
+    container_name: n8n-worker
+    restart: unless-stopped
+    command: ["worker"]
+    env_file:
+      - .env.n8n
+    depends_on:
+      n8n:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - private
+
+volumes:
+  npm_data:
+  npm_letsencrypt:
+  postgres_data:
+  redis_data:
+  n8n_data:
+
+networks:
+  public:
+  private:

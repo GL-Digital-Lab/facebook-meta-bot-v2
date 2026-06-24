@@ -1,0 +1,10 @@
+# Normalise les fins de ligne en LF dans le depot (projet deploye sous Linux/Docker).
+* text=auto eol=lf
+
+# Les scripts shell DOIVENT etre en LF (sinon "bad interpreter" dans les conteneurs).
+*.sh text eol=lf
+
+# Binaires : pas de conversion.
+*.png binary
+*.jpg binary
+*.ico binary

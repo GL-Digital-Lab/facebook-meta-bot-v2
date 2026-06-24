@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.n8n
+*.log
+docker/backups/*.sql
+docker/backups/*.tar.gz
+.DS_Store
+npm-debug.log*
