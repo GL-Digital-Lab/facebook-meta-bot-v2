@@ -48,6 +48,12 @@ garantit le raw body, la signature HMAC SHA-256, l'idempotence et les policies.
   `meta.example.com` et `n8n.example.com`
 - Une application Meta (Business) avec Messenger activé
 
+> 🔴 **À LIRE EN PREMIER — [Points critiques de configuration](docs/POINTS-CRITIQUES-CONFIGURATION.md)**
+> Il faut un **accès Admin aux pages Facebook/Instagram** et la **double
+> authentification (2FA) active** sur ton compte Meta, sinon la génération des
+> tokens échoue et le dashboard reste vide. Ce sont des prérequis **humains/Meta**,
+> pas logiciels — aucun `docker compose up` ne les remplace.
+
 ---
 
 ## Démarrage rapide
